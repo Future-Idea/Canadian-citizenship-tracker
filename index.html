@@ -26,6 +26,10 @@
 
     * { box-sizing: border-box; }
 
+    html, body {
+      overflow-x: hidden;
+    }
+
     body {
       margin: 0;
       background: var(--bg);
@@ -89,6 +93,8 @@
       padding: 18px;
       margin: 14px 0;
       box-shadow: 0 2px 8px rgba(16, 42, 67, 0.06);
+      min-width: 0;
+      overflow-x: clip;
     }
 
     .card h2 {
@@ -164,12 +170,12 @@
 
     .dates-grid {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 10px;
     }
 
     @media (min-width: 540px) {
-      .dates-grid { grid-template-columns: 1fr 1fr; }
+      .dates-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     }
 
     .date-box {
@@ -215,11 +221,6 @@
       margin-top: 8px;
     }
 
-    .buffer-row input[type="number"] {
-      width: 96px;
-      text-align: center;
-    }
-
     .presets {
       display: flex;
       gap: 8px;
@@ -233,25 +234,21 @@
       margin: 8px 0 0;
     }
 
-    .fixed-note {
-      background: var(--soft);
-      border-left: 4px solid var(--blue);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 15px;
-      color: var(--ink);
-      margin-top: 12px;
-    }
-
     .fields {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 14px;
+      min-width: 0;
     }
 
     @media (min-width: 540px) {
-      .fields.two-col { grid-template-columns: 1fr 1fr; }
+      .fields.two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .field.full { grid-column: 1 / -1; }
+    }
+
+    .field {
+      min-width: 0;
+      max-width: 100%;
     }
 
     .field label {
@@ -266,7 +263,10 @@
     input[type="text"],
     input[type="number"],
     input[type="password"] {
+      display: block;
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
       min-height: 46px;
       padding: 10px 12px;
       border: 1.5px solid var(--line);
@@ -275,6 +275,27 @@
       color: var(--ink);
       font: inherit;
       font-size: 17px;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    input[type="date"] {
+      inline-size: 100%;
+      max-inline-size: 100%;
+      min-inline-size: 0;
+      text-align: left;
+      line-height: 1.3;
+    }
+
+    input[type="date"]::-webkit-date-and-time-value {
+      text-align: left;
+      min-height: 1.3em;
+    }
+
+    .buffer-row input[type="number"] {
+      width: 96px;
+      flex: 0 0 96px;
+      text-align: center;
     }
 
     input:focus, button:focus-visible, summary:focus-visible {
@@ -433,14 +454,15 @@
 
     .period-row {
       display: grid;
-      grid-template-columns: 1fr 1fr auto;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
       gap: 8px;
       align-items: end;
       margin-top: 10px;
+      min-width: 0;
     }
 
     @media (max-width: 480px) {
-      .period-row { grid-template-columns: 1fr; }
+      .period-row { grid-template-columns: minmax(0, 1fr); }
     }
 
     .link {
@@ -524,7 +546,6 @@
 
       <p id="summaryBasis" class="muted"></p>
       <p id="summaryWindow" class="muted"></p>
-      <p class="fixed-note">Both parents are 55 or older, so the citizenship test and language proof don't apply.</p>
     </section>
 
     <section id="tripFormSection" class="card">
