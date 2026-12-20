@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T22:10:10.091Z",
-  "updatedBy": "Saurav phone",
+  "updatedAt": "2026-12-20T22:23:11.179Z",
+  "updatedBy": "Dads phone",
   "settings": {
     "bufferDays": 0,
     "includePlannedTrips": true
@@ -159,6 +159,19 @@
       "expectedReturn": null,
       "destination": "USA & India",
       "notes": "Returned via Toronto",
+      "travellers": [
+        "p1",
+        "p2"
+      ]
+    },
+    {
+      "id": "t_e6172da0",
+      "status": "completed",
+      "departure": "2026-08-11",
+      "return": "2026-11-16",
+      "expectedReturn": null,
+      "destination": "St Louis",
+      "notes": "",
       "travellers": [
         "p1",
         "p2"
