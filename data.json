@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T20:16:00.000Z",
-  "updatedBy": "cleanup",
+  "updatedAt": "2026-12-20T22:09:57.887Z",
+  "updatedBy": "Saurav phone",
   "settings": {
-    "bufferDays": 10,
+    "bufferDays": 0,
     "includePlannedTrips": true
   },
   "people": [
