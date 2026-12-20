@@ -6,14 +6,18 @@ import {
   travelHint,
   tripDaysAway,
 } from "./calc.js";
-import { diffDays, formatDate, formatNumber, isISODate, todayLocal } from "./dates.js";
+import { addDays, diffDays, formatDate, formatNumber, isISODate, todayLocal } from "./dates.js";
 import { createStore, STORAGE_KEYS } from "./store.js";
 import { validateDoc, validateTripForm } from "./validate.js";
 
 const $ = (id) => document.getElementById(id);
 
 let today = todayLocal();
+let activeView = "home"; // "home" | "trips" | "plan" | "settings"
+let previousView = "home";
 let editingTripId = null;
+let tripFormOpen = false;
+let expandedTripId = null;
 let previewBufferDays = null;
 let bufferTimer = null;
 let toastTimer = null;
@@ -25,16 +29,65 @@ let activeConflictId = null;
 let trDraft = { p1: [], p2: [] };
 let trDirty = false;
 
+function setView(view, { scrollTop = true } = {}) {
+  if (view !== "settings") {
+    previousView = view;
+  }
+  activeView = view;
+  $("viewHome").classList.toggle("hidden", view !== "home");
+  $("viewTrips").classList.toggle("hidden", view !== "trips");
+  $("viewPlan").classList.toggle("hidden", view !== "plan");
+  $("viewSettings").classList.toggle("hidden", view !== "settings");
+
+  $("openSettingsBtn").classList.toggle("active", view === "settings");
+  for (const btn of document.querySelectorAll(".nav-btn[data-nav]")) {
+    btn.classList.toggle("active", btn.dataset.nav === view);
+  }
+  if (scrollTop) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+}
+
+function destinationFlags(dest) {
+  const s = String(dest || "");
+  const rules = [
+    { re: /\b(india|delhi|mumbai|bangalore|bengaluru|hyderabad|chennai|kolkata|punjab|gujarat|ahmedabad|jaipur|pune)\b/i, flag: "🇮🇳" },
+    { re: /\b(usa|u\.s\.a\.|u\.s\.|united states|america|new york|ny|southampton|florida|california|texas|seattle|boston|chicago|miami|jersey|atlanta|vegas|hawaii)\b/i, flag: "🇺🇸" },
+    { re: /\b(uk|u\.k\.|england|london|britain|scotland)\b/i, flag: "🇬🇧" },
+    { re: /\b(mexico|cancun|cabo)\b/i, flag: "🇲🇽" },
+    { re: /\b(europe|france|paris|italy|rome|spain|germany|greece|switzerland)\b/i, flag: "🇪🇺" },
+    { re: /\b(dubai|uae|abu dhabi)\b/i, flag: "🇦🇪" },
+    { re: /\b(cruise)\b/i, flag: "🚢" },
+  ];
+  const matches = [];
+  for (const r of rules) {
+    const m = r.re.exec(s);
+    if (m) matches.push({ idx: m.index, flag: r.flag });
+  }
+  matches.sort((a, b) => a.idx - b.idx);
+  const uniq = [...new Set(matches.map((m) => m.flag))];
+  return uniq.length > 0 ? uniq.join(" ") : "✈️";
+}
+
+function formatTripRange(dep, ret) {
+  if (!ret) return `${formatDate(dep)} – Still away`;
+  if (dep === ret) return formatDate(dep);
+  if (dep.slice(0, 4) === ret.slice(0, 4)) {
+    return `${formatDate(dep, { year: false })} – ${formatDate(ret)}`;
+  }
+  return `${formatDate(dep)} – ${formatDate(ret)}`;
+}
+
 function formatEarliest(res, todayIso) {
   if (!res) return "—";
   if (res.status === "ok") {
-    if (res.date === todayIso) return "You can sign today";
+    if (res.date === todayIso) return "You can apply today";
     return formatDate(res.date, { weekday: true });
   }
   if (res.status === "blocked") {
-    return "Add the expected return date for the current trip to see this date.";
+    return "Add expected return date";
   }
-  return "Not reachable in the next 10 years with these trips.";
+  return "Not reachable in 10 years";
 }
 
 function showToast(text, actionLabel = null, onAction = null) {
@@ -82,13 +135,13 @@ function renderSyncPill(state) {
   } else if (state.sync === "loading") {
     pill.textContent = "Loading…";
   } else if (state.sync === "pending" || state.sync === "offline") {
-    pill.textContent = `Not saved yet (${n})`;
+    pill.textContent = `Not saved (${n})`;
     pill.classList.add("is-warn");
   } else if (state.sync === "no-token") {
     pill.textContent = "Saving off";
     pill.classList.add("is-warn");
   } else if (state.sync === "error") {
-    pill.textContent = "Problem: see message";
+    pill.textContent = "Sync issue";
     pill.classList.add("is-error");
   } else {
     pill.textContent = "Saved ✓";
@@ -115,6 +168,7 @@ function renderBanners(state) {
       btn.className = "btn";
       btn.textContent = "Open settings";
       btn.addEventListener("click", () => {
+        setView("settings");
         $("device").scrollIntoView({ behavior: "smooth" });
       });
       actions.appendChild(btn);
@@ -123,7 +177,6 @@ function renderBanners(state) {
     host.appendChild(div);
   }
 
-  // Prompt for planned trips whose departure <= today
   const duePlanned = (state.doc?.trips || []).filter(
     (t) => t.status === "planned" && t.departure <= today
   );
@@ -167,57 +220,115 @@ function renderBanners(state) {
   }
 }
 
-function createSummaryBlock(title, personSummary, bufferDays) {
+function createRingSvg(total, eligible) {
+  const ns = "http://www.w3.org/2000/svg";
+  const r = 56;
+  const circ = 2 * Math.PI * r;
+  const ratio = Math.max(0, Math.min(1, total / REQUIREMENT_DAYS));
+  const dash = circ * ratio;
+
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 132 132");
+  svg.setAttribute("aria-hidden", "true");
+
+  const track = document.createElementNS(ns, "circle");
+  track.setAttribute("cx", "66");
+  track.setAttribute("cy", "66");
+  track.setAttribute("r", String(r));
+  track.setAttribute("fill", "none");
+  track.setAttribute("stroke", "#efe9e0");
+  track.setAttribute("stroke-width", "11");
+
+  const arc = document.createElementNS(ns, "circle");
+  arc.setAttribute("cx", "66");
+  arc.setAttribute("cy", "66");
+  arc.setAttribute("r", String(r));
+  arc.setAttribute("fill", "none");
+  arc.setAttribute("stroke", eligible ? "#166534" : "#c81e32");
+  arc.setAttribute("stroke-width", "11");
+  arc.setAttribute("stroke-linecap", "round");
+  arc.setAttribute("stroke-dasharray", `${dash.toFixed(1)} ${circ.toFixed(1)}`);
+
+  svg.append(track, arc);
+  return svg;
+}
+
+function createHeroBlock(title, personSummary, bufferDays) {
   const block = document.createElement("div");
-  block.className = "summary-block";
+  block.className = "hero-block";
 
-  const h = document.createElement("div");
-  h.className = "summary-title";
-  h.textContent = title;
-  block.appendChild(h);
+  const eyebrow = document.createElement("div");
+  eyebrow.className = "eyebrow";
+  eyebrow.textContent = title;
+  block.appendChild(eyebrow);
 
-  const big = document.createElement("div");
-  big.className = "stat-big";
-  big.textContent = `${formatNumber(personSummary.today.total)} of 1,095 days`;
-  block.appendChild(big);
+  const ringRow = document.createElement("div");
+  ringRow.className = "ring-row";
 
-  const sub = document.createElement("div");
-  sub.className = `stat-sub${personSummary.today.eligible ? " good" : ""}`;
-  sub.textContent = personSummary.today.eligible
+  const ringWrap = document.createElement("div");
+  ringWrap.className = "ring-wrap";
+  ringWrap.appendChild(createRingSvg(personSummary.today.total, personSummary.today.eligible));
+
+  const ringCenter = document.createElement("div");
+  ringCenter.className = "ring-center";
+  const ringNum = document.createElement("div");
+  ringNum.className = "ring-num tabular";
+  ringNum.textContent = formatNumber(personSummary.today.total);
+  const ringSub = document.createElement("div");
+  ringSub.className = "ring-sub tabular";
+  ringSub.textContent = "of 1,095";
+  ringCenter.append(ringNum, ringSub);
+  ringWrap.appendChild(ringCenter);
+
+  const meta = document.createElement("div");
+  meta.className = "ring-meta";
+
+  const pct = Math.min(100, Math.round((personSummary.today.total / REQUIREMENT_DAYS) * 100));
+  const pill = document.createElement("div");
+  pill.className = `pct-pill tabular${personSummary.today.eligible ? " is-done" : ""}`;
+  pill.textContent = personSummary.today.eligible ? "100% · Ready ✓" : `${pct}% complete`;
+
+  const rem = document.createElement("div");
+  rem.className = `remaining-big tabular${personSummary.today.eligible ? " is-done" : ""}`;
+  rem.textContent = personSummary.today.eligible
     ? "Requirement met ✓"
-    : `Still needed: ${formatNumber(personSummary.today.shortBy)} days`;
-  block.appendChild(sub);
+    : `${formatNumber(personSummary.today.shortBy)} days to go`;
 
-  const prog = document.createElement("progress");
-  prog.max = REQUIREMENT_DAYS;
-  prog.value = Math.min(REQUIREMENT_DAYS, personSummary.today.total);
-  block.appendChild(prog);
+  const win = document.createElement("p");
+  win.className = "window-mini";
+  win.textContent = `5-year window: ${formatDate(personSummary.today.windowStart)} – ${formatDate(
+    personSummary.today.windowEnd
+  )}. Travel days count as in Canada.`;
+
+  meta.append(pill, rem, win);
+  ringRow.append(ringWrap, meta);
+  block.appendChild(ringRow);
 
   const grid = document.createElement("div");
   grid.className = "dates-grid";
 
-  const earlyBox = document.createElement("div");
-  earlyBox.className = "date-box";
+  const earlyTile = document.createElement("div");
+  earlyTile.className = "date-tile";
   const earlyLbl = document.createElement("span");
-  earlyLbl.className = "date-box-label";
-  earlyLbl.textContent = "Earliest date to sign";
+  earlyLbl.className = "date-tile-label";
+  earlyLbl.textContent = "Earliest date to apply";
   const earlyVal = document.createElement("div");
-  earlyVal.className = "date-box-value";
+  earlyVal.className = "date-tile-val tabular";
   earlyVal.textContent = formatEarliest(personSummary.earliest, today);
-  earlyBox.append(earlyLbl, earlyVal);
-  grid.appendChild(earlyBox);
+  earlyTile.append(earlyLbl, earlyVal);
+  grid.appendChild(earlyTile);
 
   if (bufferDays > 0 && personSummary.recommended) {
-    const recBox = document.createElement("div");
-    recBox.className = "date-box";
-    const recLbl = document.createElement("span");
-    recLbl.className = "date-box-label";
-    recLbl.textContent = `Recommended date (+${bufferDays}-day buffer)`;
-    const recVal = document.createElement("div");
-    recVal.className = "date-box-value";
-    recVal.textContent = formatEarliest(personSummary.recommended, today);
-    recBox.append(recLbl, recVal);
-    grid.appendChild(recBox);
+    const safeTile = document.createElement("div");
+    safeTile.className = "date-tile is-safe";
+    const safeLbl = document.createElement("span");
+    safeLbl.className = "date-tile-label";
+    safeLbl.textContent = `Safe target (+${bufferDays}-day buffer)`;
+    const safeVal = document.createElement("div");
+    safeVal.className = "date-tile-val tabular";
+    safeVal.textContent = formatEarliest(personSummary.recommended, today);
+    safeTile.append(safeLbl, safeVal);
+    grid.appendChild(safeTile);
   }
 
   block.appendChild(grid);
@@ -229,7 +340,6 @@ function renderSummary(state) {
   if (!state.doc) {
     blocksEl.textContent = "Loading trips…";
     $("summaryBasis").textContent = "";
-    $("summaryWindow").textContent = "";
     return;
   }
 
@@ -244,29 +354,25 @@ function renderSummary(state) {
   blocksEl.replaceChildren();
 
   if (sum.identical) {
-    blocksEl.appendChild(
-      createSummaryBlock("Applicant & Spouse", sum.people[0], effectiveBuffer)
-    );
+    blocksEl.appendChild(createHeroBlock("Applicant & Spouse", sum.people[0], effectiveBuffer));
   } else {
     for (const p of sum.people) {
-      blocksEl.appendChild(createSummaryBlock(p.name, p, effectiveBuffer));
+      blocksEl.appendChild(createHeroBlock(p.name, p, effectiveBuffer));
     }
     const both = document.createElement("div");
-    both.className = "both-ready";
-    let text = `Both ready to sign: ${
+    both.className = "both-ready tabular";
+    let text = `Both ready to apply: ${
       sum.bothReady ? formatDate(sum.bothReady, { weekday: true }) : "Not yet determined"
     }`;
     if (effectiveBuffer > 0 && sum.bothReadyRecommended) {
-      text += ` · Recommended (+${effectiveBuffer}-day buffer): ${formatDate(
-        sum.bothReadyRecommended,
-        { weekday: true }
-      )}`;
+      text += ` · Safe (+${effectiveBuffer}d): ${formatDate(sum.bothReadyRecommended, {
+        weekday: true,
+      })}`;
     }
     both.textContent = text;
     blocksEl.appendChild(both);
   }
 
-  // Keep buffer input synced unless user is actively typing in it
   const bufInput = $("bufferInput");
   if (document.activeElement !== bufInput && previewBufferDays === null) {
     bufInput.value = String(effectiveBuffer);
@@ -276,7 +382,6 @@ function renderSummary(state) {
     btn.classList.toggle("active", v === effectiveBuffer);
   }
 
-  // Basis line
   const n = sum.plannedCount;
   const word = n === 1 ? "trip" : "trips";
   if (sum.basis === "planned-included") {
@@ -287,49 +392,74 @@ function renderSummary(state) {
     $("summaryBasis").textContent = "No planned trips: based on trips already taken.";
   }
 
-  const w = sum.people[0].today;
-  $("summaryWindow").textContent = `Today's count covers ${formatDate(
-    w.windowStart
-  )} to ${formatDate(w.windowEnd)}. Leaving and return days count as days in Canada.`;
+  renderDatePresets(sum);
 }
 
-function buildTripRow(trip, warningsByTrip, pendingIds) {
-  const row = document.createElement("div");
-  row.className = "trip";
+function renderDatePresets(sum) {
+  const host = $("cPresets");
+  host.replaceChildren();
+  const baseDate = sum.bothReady || sum.people[0]?.earliest?.date;
+  if (!baseDate) return;
 
-  const info = document.createElement("div");
+  const candidates = [
+    { label: formatDate(addDays(baseDate, -30)), iso: addDays(baseDate, -30) },
+    { label: formatDate(addDays(baseDate, 30)), iso: addDays(baseDate, 30) },
+    { label: formatDate(addDays(baseDate, 107)), iso: addDays(baseDate, 107) },
+  ];
+
+  const currentVal = $("cDate").value;
+  for (const c of candidates) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `btn pill${currentVal === c.iso ? " active" : ""}`;
+    btn.textContent = c.label;
+    btn.addEventListener("click", () => {
+      $("cDate").value = c.iso;
+      renderSpecificDate(store.getState());
+      renderDatePresets(sum);
+    });
+    host.appendChild(btn);
+  }
+}
+
+function buildTripCard(trip, warningsByTrip, pendingIds, { compact = false } = {}) {
+  const card = document.createElement("div");
+  const isExpanded = !compact && expandedTripId === trip.id;
+  card.className = `trip-card${compact ? " is-compact" : " is-interactive"}`;
+
+  const top = document.createElement("div");
+  top.className = "trip-top";
+
+  const main = document.createElement("div");
+  main.className = "trip-main";
+
+  const title = document.createElement("div");
+  title.className = "trip-title";
+  const flags = document.createElement("span");
+  flags.setAttribute("aria-hidden", "true");
+  flags.textContent = destinationFlags(trip.destination);
+  const destText = document.createElement("span");
+  destText.textContent = trip.destination || "Trip outside Canada";
+  title.append(flags, destText);
+  main.appendChild(title);
 
   const datesEl = document.createElement("div");
-  datesEl.className = "trip-dates";
-  datesEl.textContent = `${formatDate(trip.departure)} → ${
-    trip.return ? formatDate(trip.return) : "Still away"
-  }`;
-  info.appendChild(datesEl);
-
-  const away = tripDaysAway(trip, today);
-  const dayWord = away === 1 ? "day" : "days";
-  let daysText;
-  if (trip.status === "ongoing") {
-    daysText = `${away} full ${dayWord} away so far`;
-    if (trip.expectedReturn) {
-      daysText += ` · Expected back ${formatDate(trip.expectedReturn)}`;
-    }
-  } else if (trip.status === "planned") {
-    daysText = `Planned · ${away} ${dayWord} away`;
-  } else {
-    daysText = `${away} ${dayWord} away`;
+  datesEl.className = "trip-dates tabular";
+  let dateLine = formatTripRange(trip.departure, trip.return);
+  if (trip.status === "ongoing" && trip.expectedReturn) {
+    dateLine += ` · Expected back ${formatDate(trip.expectedReturn)}`;
   }
+  datesEl.textContent = dateLine;
+  main.appendChild(datesEl);
 
-  const meta = document.createElement("div");
-  meta.className = "trip-meta";
-  meta.textContent = trip.destination ? `${trip.destination} · ${daysText}` : daysText;
-  info.appendChild(meta);
-
-  if (trip.notes && trip.notes !== trip.destination) {
-    const notes = document.createElement("div");
-    notes.className = "trip-notes";
-    notes.textContent = trip.notes;
-    info.appendChild(notes);
+  if (
+    trip.notes &&
+    trip.notes.trim().toLowerCase() !== (trip.destination || "").trim().toLowerCase()
+  ) {
+    const noteEl = document.createElement("div");
+    noteEl.className = "trip-note";
+    noteEl.textContent = trip.notes;
+    main.appendChild(noteEl);
   }
 
   const badges = document.createElement("div");
@@ -357,53 +487,105 @@ function buildTripRow(trip, warningsByTrip, pendingIds) {
   }
 
   if (badges.childElementCount > 0) {
-    info.appendChild(badges);
+    main.appendChild(badges);
   }
 
-  const actions = document.createElement("div");
-  actions.className = "trip-actions";
+  const right = document.createElement("div");
+  right.className = "trip-right";
 
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.className = "btn";
-  editBtn.textContent = "Edit";
-  editBtn.addEventListener("click", () => startEditTrip(trip));
+  const away = tripDaysAway(trip, today);
+  const dayWord = away === 1 ? "day" : "days";
+  const pill = document.createElement("span");
+  pill.className = `days-pill tabular${
+    trip.status === "planned" ? " is-planned" : trip.status === "ongoing" ? " is-ongoing" : ""
+  }`;
+  if (trip.status === "planned") {
+    pill.textContent = `Planned · ${away} ${dayWord}`;
+  } else if (trip.status === "ongoing") {
+    pill.textContent = `${away} ${dayWord} so far`;
+  } else {
+    pill.textContent = `${away} ${dayWord}`;
+  }
+  right.appendChild(pill);
 
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "btn danger";
-  delBtn.textContent = "Delete";
-  delBtn.addEventListener("click", () => {
-    const retLabel = trip.return ? formatDate(trip.return) : "Still away";
-    if (!window.confirm(`Delete the trip ${formatDate(trip.departure)} → ${retLabel}?`)) {
-      return;
-    }
-    if (editingTripId === trip.id) resetTripForm();
-    const removed = store.deleteTrip(trip.id);
-    if (removed) {
-      showToast("Trip deleted", "Undo", () => {
-        store.restoreTrip(removed);
-        hideToast();
-        showToast("Trip restored");
+  if (!compact) {
+    const chev = document.createElement("span");
+    chev.className = "trip-chevron";
+    chev.textContent = isExpanded ? "Hide ▴" : "Edit ▾";
+    right.appendChild(chev);
+  }
+
+  top.append(main, right);
+  card.appendChild(top);
+
+  if (!compact) {
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;
+      expandedTripId = expandedTripId === trip.id ? null : trip.id;
+      renderTripLists(store.getState());
+    });
+
+    if (isExpanded) {
+      const expand = document.createElement("div");
+      expand.className = "trip-expand";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn";
+      editBtn.textContent = "Edit dates";
+      editBtn.addEventListener("click", () => startEditTrip(trip));
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn danger";
+      delBtn.textContent = "Delete trip";
+      delBtn.addEventListener("click", () => {
+        const retLabel = trip.return ? formatDate(trip.return) : "Still away";
+        if (!window.confirm(`Delete the trip ${formatDate(trip.departure)} → ${retLabel}?`)) {
+          return;
+        }
+        if (editingTripId === trip.id) closeTripForm();
+        expandedTripId = null;
+        const removed = store.deleteTrip(trip.id);
+        if (removed) {
+          showToast("Trip deleted", "Undo", () => {
+            store.restoreTrip(removed);
+            hideToast();
+            showToast("Trip restored");
+          });
+        }
       });
-    }
-  });
 
-  actions.append(editBtn, delBtn);
-  row.append(info, actions);
-  return row;
+      expand.append(editBtn, delBtn);
+      card.appendChild(expand);
+    }
+  }
+
+  return card;
 }
 
 function renderTripLists(state) {
   const upcomingSection = $("upcomingSection");
   const upcomingList = $("upcomingList");
   const historyList = $("historyList");
+  const homeUpcomingSection = $("homeUpcomingSection");
+  const homeUpcomingList = $("homeUpcomingList");
+  const homeRecentList = $("homeRecentList");
 
   if (!state.doc) {
     upcomingSection.classList.add("hidden");
+    homeUpcomingSection.classList.add("hidden");
     historyList.textContent = "Loading…";
+    homeRecentList.textContent = "Loading…";
     return;
   }
+
+  const totalCount = state.doc.trips.length;
+  $("navTripsLabel").textContent = `Trips (${totalCount})`;
+  $("tripsSubtitle").textContent = `${totalCount} ${
+    totalCount === 1 ? "trip" : "trips"
+  } · Tap any trip to edit or delete`;
+  $("homeSeeAllTripsBtn").textContent = `See all ${totalCount} →`;
 
   const { warnings } = validateDoc(state.doc);
   const warningsByTrip = new Map();
@@ -428,24 +610,34 @@ function renderTripLists(state) {
 
   const upcoming = [...ongoing, ...planned];
   upcomingList.replaceChildren();
+  homeUpcomingList.replaceChildren();
   if (upcoming.length === 0) {
     upcomingSection.classList.add("hidden");
+    homeUpcomingSection.classList.add("hidden");
   } else {
     upcomingSection.classList.remove("hidden");
+    homeUpcomingSection.classList.remove("hidden");
     for (const t of upcoming) {
-      upcomingList.appendChild(buildTripRow(t, warningsByTrip, pendingIds));
+      upcomingList.appendChild(buildTripCard(t, warningsByTrip, pendingIds));
+      homeUpcomingList.appendChild(buildTripCard(t, warningsByTrip, pendingIds, { compact: true }));
     }
   }
 
   historyList.replaceChildren();
+  homeRecentList.replaceChildren();
   if (completed.length === 0) {
-    const p = document.createElement("p");
-    p.className = "muted";
-    p.textContent = "No completed trips recorded yet.";
-    historyList.appendChild(p);
+    const p1 = document.createElement("p");
+    p1.className = "muted";
+    p1.textContent = "No completed trips recorded yet.";
+    historyList.appendChild(p1);
+    const p2 = p1.cloneNode(true);
+    homeRecentList.appendChild(p2);
   } else {
     for (const t of completed) {
-      historyList.appendChild(buildTripRow(t, warningsByTrip, pendingIds));
+      historyList.appendChild(buildTripCard(t, warningsByTrip, pendingIds));
+    }
+    for (const t of completed.slice(0, 3)) {
+      homeRecentList.appendChild(buildTripCard(t, warningsByTrip, pendingIds, { compact: true }));
     }
   }
 }
@@ -577,8 +769,7 @@ function renderTrPeriods() {
 function renderDevice(state) {
   const nameInput = $("dName");
   if (document.activeElement !== nameInput) {
-    const stored = localStorage.getItem(STORAGE_KEYS.device) || "";
-    nameInput.value = stored;
+    nameInput.value = localStorage.getItem(STORAGE_KEYS.device) || "";
   }
   const tokenInput = $("dToken");
   if (document.activeElement !== tokenInput) {
@@ -616,10 +807,10 @@ function renderConflicts(state) {
 function renderSpecificDate(state) {
   const out = $("cResult");
   const val = $("cDate").value;
-  if (!val || !isISODate(val) || !state.doc) {
-    out.textContent = "";
-    return;
-  }
+  out.className = "result-card";
+  out.replaceChildren();
+  if (!val || !isISODate(val) || !state.doc) return;
+
   const includePlanned = Boolean(state.doc.settings.includePlannedTrips);
   const results = state.doc.people.map((p) => ({
     name: p.name,
@@ -631,20 +822,40 @@ function renderSpecificDate(state) {
     results[0].r.windowStart === results[1].r.windowStart &&
     results[0].r.windowEnd === results[1].r.windowEnd;
 
-  out.replaceChildren();
+  const allEligible = results.every((x) => x.r.eligible);
+  out.classList.add(allEligible ? "is-good" : "is-short");
+
   const rows = same ? [{ name: null, r: results[0].r }] : results;
-  for (const row of rows) {
-    const p = document.createElement("p");
-    p.style.margin = "4px 0";
-    const status = row.r.eligible
-      ? "Meets requirement ✓"
-      : `Short by ${formatNumber(row.r.shortBy)} days`;
+  rows.forEach((row, idx) => {
+    const wrap = document.createElement("div");
+    if (idx > 0) wrap.style.marginTop = "12px";
+
+    const big = document.createElement("div");
+    big.className = "result-big tabular";
     const prefix = row.name ? `${row.name}: ` : "";
-    p.textContent = `${prefix}${formatNumber(row.r.total)} days in the 5 years from ${formatDate(
-      row.r.windowStart
-    )} to ${formatDate(row.r.windowEnd)}: ${status}`;
-    out.appendChild(p);
-  }
+    big.textContent = `${prefix}${formatNumber(row.r.total)} days in Canada`;
+
+    const sub = document.createElement("div");
+    sub.className = "result-sub";
+    if (row.r.eligible) {
+      const extra = row.r.total - REQUIREMENT_DAYS;
+      sub.textContent =
+        extra > 0
+          ? `Meets 1,095 days (+${formatNumber(extra)} extra) ✓`
+          : "Meets 1,095 days ✓";
+    } else {
+      sub.textContent = `${formatNumber(row.r.shortBy)} days short of 1,095`;
+    }
+
+    const win = document.createElement("div");
+    win.className = "result-win";
+    win.textContent = `5-year window: ${formatDate(row.r.windowStart)} – ${formatDate(
+      row.r.windowEnd
+    )}`;
+
+    wrap.append(big, sub, win);
+    out.appendChild(wrap);
+  });
 }
 
 function renderAll(state) {
@@ -691,7 +902,7 @@ function syncStillAwayVisibility() {
   updateTripHint();
 }
 
-function resetTripForm() {
+function resetTripFormFields() {
   editingTripId = null;
   $("tripFormTitle").textContent = "Add a trip";
   $("fDeparture").value = "";
@@ -702,13 +913,28 @@ function resetTripForm() {
   $("fNotes").value = "";
   $("fTravP1").checked = true;
   $("fTravP2").checked = true;
-  $("fCancel").classList.add("hidden");
   clearTripErrors();
   syncStillAwayVisibility();
 }
 
+function openAddTripForm() {
+  resetTripFormFields();
+  tripFormOpen = true;
+  $("tripFormSection").classList.remove("hidden");
+  setView("trips");
+  $("tripFormSection").scrollIntoView({ behavior: "smooth" });
+}
+
+function closeTripForm() {
+  resetTripFormFields();
+  tripFormOpen = false;
+  $("tripFormSection").classList.add("hidden");
+}
+
 function startEditTrip(trip) {
   editingTripId = trip.id;
+  tripFormOpen = true;
+  $("tripFormSection").classList.remove("hidden");
   $("tripFormTitle").textContent = "Edit trip";
   $("fDeparture").value = trip.departure;
   $("fStillAway").checked = trip.status === "ongoing";
@@ -718,9 +944,9 @@ function startEditTrip(trip) {
   $("fNotes").value = trip.notes || "";
   $("fTravP1").checked = trip.travellers.includes("p1");
   $("fTravP2").checked = trip.travellers.includes("p2");
-  $("fCancel").classList.remove("hidden");
   clearTripErrors();
   syncStillAwayVisibility();
+  setView("trips");
   $("tripFormSection").scrollIntoView({ behavior: "smooth" });
 }
 
@@ -758,16 +984,38 @@ const store = createStore({
   onChange: renderAll,
 });
 
-// Event bindings
+// Navigation bindings
+$("brandHomeBtn").addEventListener("click", () => setView("home"));
+$("openSettingsBtn").addEventListener("click", () => {
+  setView(activeView === "settings" ? previousView : "settings");
+});
+$("settingsBackBtn").addEventListener("click", () => setView(previousView || "home"));
+
+for (const btn of document.querySelectorAll(".nav-btn[data-nav]")) {
+  btn.addEventListener("click", () => setView(btn.dataset.nav));
+}
+
+$("homeSeeAllTripsBtn").addEventListener("click", () => setView("trips"));
+$("homeSeeUpcomingBtn").addEventListener("click", () => setView("trips"));
+$("homeAddTripBtn").addEventListener("click", openAddTripForm);
+$("toggleAddTripBtn").addEventListener("click", () => {
+  if (tripFormOpen && !editingTripId) closeTripForm();
+  else openAddTripForm();
+});
+$("fCloseTop").addEventListener("click", closeTripForm);
+$("fCancel").addEventListener("click", closeTripForm);
+
 $("syncPill").addEventListener("click", () => {
   const st = store.getState();
   if (st.sync === "no-token" || st.sync === "error") {
+    setView("settings");
     $("device").scrollIntoView({ behavior: "smooth" });
   } else {
     store.load();
   }
 });
 
+// Buffer bindings
 $("bufferMinus").addEventListener("click", () => {
   const cur = Number($("bufferInput").value) || 0;
   setBufferValue(Math.max(0, cur - 5), true);
@@ -788,11 +1036,11 @@ $("bufferPresets").addEventListener("click", (e) => {
   setBufferValue(Number(btn.dataset.buffer), true);
 });
 
+// Trip form bindings
 $("fDeparture").addEventListener("input", updateTripHint);
 $("fReturn").addEventListener("input", updateTripHint);
 $("fExpectedReturn").addEventListener("input", updateTripHint);
 $("fStillAway").addEventListener("change", syncStillAwayVisibility);
-$("fCancel").addEventListener("click", resetTripForm);
 
 $("tripForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -830,26 +1078,28 @@ $("tripForm").addEventListener("submit", (e) => {
   } else {
     store.addTrip(trip);
   }
-  resetTripForm();
+  closeTripForm();
   showToast("Trip saved");
 });
 
+// What-if bindings
 $("wCheck").addEventListener("click", () => {
   const st = store.getState();
   const errEl = $("wError");
   const resEl = $("wResult");
   errEl.textContent = "";
   resEl.replaceChildren();
+  resEl.className = "result-card";
   if (!st.doc) return;
 
   const dep = $("wDeparture").value;
   const ret = $("wReturn").value;
   if (!isISODate(dep) || !isISODate(ret)) {
-    errEl.textContent = "Enter both a departure and return date.";
+    errEl.textContent = "Enter both a leave date and return date.";
     return;
   }
   if (ret < dep) {
-    errEl.textContent = "Return must be on or after departure.";
+    errEl.textContent = "Return must be on or after the leave date.";
     return;
   }
 
@@ -886,32 +1136,46 @@ $("wCheck").addEventListener("click", () => {
     rows[0].nextRec?.date === rows[1].nextRec?.date;
 
   const list = same ? [{ ...rows[0], name: null }] : rows;
-  for (const row of list) {
-    const p = document.createElement("p");
-    p.style.margin = "4px 0";
+  list.forEach((row, idx) => {
+    const wrap = document.createElement("div");
+    if (idx > 0) wrap.style.marginTop = "10px";
+
     let shiftStr = "";
     if (row.baseEarly.status === "ok" && row.nextEarly.status === "ok") {
       const delta = diffDays(row.baseEarly.date, row.nextEarly.date);
-      if (delta === 0) shiftStr = " (no change)";
-      else if (delta > 0) shiftStr = ` (+${delta} days)`;
-      else shiftStr = ` (−${Math.abs(delta)} days)`;
+      if (delta === 0) shiftStr = "No change";
+      else if (delta > 0) shiftStr = `+${delta} days later`;
+      else shiftStr = `−${Math.abs(delta)} days earlier`;
     }
+
     const prefix = row.name ? `${row.name} — ` : "";
-    let line = `${prefix}With this trip, earliest date: ${formatEarliest(
-      row.nextEarly,
-      today
-    )}${shiftStr}.`;
+    const big = document.createElement("div");
+    big.className = "result-big tabular";
+    big.textContent = `${prefix}${formatEarliest(row.nextEarly, today)}`;
+
+    const sub = document.createElement("div");
+    sub.className = "result-sub";
+    sub.textContent = shiftStr ? `Earliest apply date (${shiftStr})` : "Earliest apply date";
+
+    wrap.append(big, sub);
     if (bufferDays > 0 && row.nextRec) {
-      line += ` Recommended: ${formatEarliest(row.nextRec, today)}.`;
+      const win = document.createElement("div");
+      win.className = "result-win tabular";
+      win.textContent = `Safe target (+${bufferDays}d buffer): ${formatEarliest(
+        row.nextRec,
+        today
+      )}`;
+      wrap.appendChild(win);
     }
-    p.textContent = line;
-    resEl.appendChild(p);
-  }
+    resEl.appendChild(wrap);
+  });
 });
 
-$("cDate").addEventListener("change", () => renderSpecificDate(store.getState()));
+// Specific date bindings
+$("cDate").addEventListener("change", () => renderAll(store.getState()));
 $("cDate").addEventListener("input", () => renderSpecificDate(store.getState()));
 
+// Settings bindings
 $("sIncludePlanned").addEventListener("change", (e) => {
   store.updateSettings({ includePlannedTrips: e.target.checked });
 });
@@ -970,6 +1234,7 @@ $("trSave").addEventListener("click", () => {
   showToast("Pre-PR periods saved");
 });
 
+// Device bindings
 $("dName").addEventListener("change", (e) => {
   store.setDeviceName(e.target.value);
 });
@@ -981,14 +1246,17 @@ $("dToken").addEventListener("change", (e) => {
 $("dTest").addEventListener("click", async () => {
   store.setDeviceName($("dName").value);
   store.setToken($("dToken").value);
+  $("dTestResult").className = "result-card";
   $("dTestResult").textContent = "Testing…";
   const res = await store.testToken();
+  $("dTestResult").className = `result-card ${res.ok ? "is-good" : "is-short"}`;
   $("dTestResult").textContent = res.message;
 });
 
 $("dRemove").addEventListener("click", () => {
   $("dToken").value = "";
   store.clearToken();
+  $("dTestResult").className = "result-card";
   $("dTestResult").textContent = "Token removed from this phone.";
 });
 
@@ -1010,7 +1278,6 @@ $("toastAction").addEventListener("click", () => {
   if (toastActionHandler) toastActionHandler();
 });
 
-// Auto-refresh on visibility (at most once per 30s) and online
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     const nowMs = Date.now();
@@ -1025,7 +1292,7 @@ window.addEventListener("online", () => {
   store.load();
 });
 
-// Initial load
 lastVisibilityLoad = Date.now();
+setView("home", { scrollTop: false });
 renderAll(store.getState());
 store.load();

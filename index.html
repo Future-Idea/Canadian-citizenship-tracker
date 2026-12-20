@@ -3,237 +3,434 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#102a43">
+  <meta name="theme-color" content="#faf8f5">
   <title>Canadian Citizenship Tracker</title>
   <style>
     :root {
-      --navy: #102a43;
-      --blue: #176b87;
-      --blue-dark: #115268;
-      --bg: #f3f6f8;
+      --bg: #faf8f5;
       --card: #ffffff;
-      --ink: #172b3a;
-      --muted: #4a5d6b;
-      --line: #d4dfe6;
-      --soft: #eef4f7;
-      --green: #146c43;
-      --green-bg: #e7f5ee;
-      --amber: #8a5a00;
-      --amber-bg: #fef5e3;
-      --red: #9b2824;
-      --red-bg: #fceae9;
+      --soft: #f3eee6;
+      --soft-hover: #eae3d8;
+      --ink: #1c1917;
+      --muted: #6b635b;
+      --line: #ebe5dc;
+      --maple: #c81e32;
+      --maple-dark: #a61829;
+      --maple-soft: #fdf2f3;
+      --maple-ink: #9f1224;
+      --green: #166534;
+      --green-bg: #ecfdf3;
+      --green-line: #bbf7d0;
+      --amber: #854d0e;
+      --amber-bg: #fef9c3;
+      --amber-line: #fde047;
     }
 
     * { box-sizing: border-box; }
 
     html, body {
-      overflow-x: hidden;
-    }
-
-    body {
       margin: 0;
+      padding: 0;
+      overflow-x: hidden;
       background: var(--bg);
       color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font-size: 17px;
       line-height: 1.45;
       -webkit-text-size-adjust: 100%;
     }
 
-    header {
-      background: var(--navy);
-      color: #ffffff;
-      padding: 18px 16px;
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Sticky Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(250, 248, 245, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
     }
 
-    .header-inner {
+    .topbar-inner {
       max-width: 720px;
       margin: 0 auto;
+      padding: 10px 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      gap: 8px;
     }
 
-    header h1 {
-      font-size: 24px;
-      line-height: 1.2;
-      margin: 0;
+    .brand {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--ink);
+      font: inherit;
+      text-align: left;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: var(--maple);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex: 0 0 auto;
+      box-shadow: 0 2px 8px rgba(200, 30, 50, 0.25);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (min-width: 440px) {
+      .brand-title { font-size: 18px; }
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
     }
 
     .sync-pill {
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.28);
+      border: 1px solid var(--line);
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
-      color: #ffffff;
+      background: var(--card);
+      color: var(--muted);
       font: inherit;
-      font-size: 15px;
-      font-weight: 600;
-      padding: 8px 14px;
-      min-height: 44px;
+      font-size: 13px;
+      font-weight: 650;
+      padding: 5px 10px;
+      min-height: 36px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .sync-pill.is-saved {
+      background: var(--green-bg);
+      border-color: var(--green-line);
+      color: var(--green);
+    }
+
+    .sync-pill.is-warn {
+      background: var(--amber-bg);
+      border-color: var(--amber-line);
+      color: var(--amber);
+    }
+
+    .sync-pill.is-error {
+      background: var(--maple-soft);
+      border-color: #f6c2c8;
+      color: var(--maple-ink);
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--ink);
+      width: 40px;
+      height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
     }
 
-    .sync-pill.is-saved { background: #146c43; border-color: #1d8a57; }
-    .sync-pill.is-warn { background: #9a6700; border-color: #b87e0a; }
-    .sync-pill.is-error { background: #9b2824; border-color: #bd3b36; }
+    .icon-btn.active {
+      background: var(--maple-soft);
+      border-color: #f3bcc3;
+      color: var(--maple);
+    }
 
+    /* Main Container */
     .wrap {
       max-width: 720px;
       margin: 0 auto;
-      padding: 14px 14px 96px;
+      padding: 16px 14px calc(92px + env(safe-area-inset-bottom, 0px));
     }
 
     .card {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 16px;
-      padding: 18px;
+      border-radius: 22px;
+      padding: 20px;
       margin: 14px 0;
-      box-shadow: 0 2px 8px rgba(16, 42, 67, 0.06);
+      box-shadow: 0 2px 12px rgba(28, 25, 23, 0.04);
       min-width: 0;
       overflow-x: clip;
     }
 
-    .card h2 {
-      font-size: 20px;
-      margin: 0 0 14px;
-      color: var(--navy);
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
     }
+
+    .card h2 {
+      font-size: 19px;
+      font-weight: 750;
+      letter-spacing: -0.015em;
+      margin: 0 0 12px;
+      color: var(--ink);
+    }
+
+    .card-head h2 { margin: 0; }
 
     .card h3 {
-      font-size: 18px;
-      margin: 0 0 10px;
-      color: var(--navy);
+      font-size: 17px;
+      font-weight: 700;
+      margin: 0 0 8px;
     }
 
+    /* Banners */
     .banner {
-      border-radius: 12px;
+      border-radius: 16px;
       padding: 14px 16px;
-      margin: 10px 0;
-      font-size: 16px;
+      margin: 0 0 12px;
+      font-size: 15px;
       border: 1px solid var(--line);
-      background: var(--soft);
+      background: var(--card);
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
 
-    .banner.warn { background: var(--amber-bg); border-color: #e6c67c; color: #5c3b00; }
-    .banner.error { background: var(--red-bg); border-color: #e3a7a4; color: var(--red); }
+    .banner.warn { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+    .banner.error { background: var(--maple-soft); border-color: #f5bfc5; color: var(--maple-ink); }
 
     .banner-actions {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
-    .summary-block {
-      background: var(--soft);
-      border-radius: 14px;
-      padding: 16px;
+    /* Hero Progress Ring Card */
+    .hero-block {
+      padding-bottom: 16px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid #f2ede5;
+    }
+
+    .hero-block:last-child {
+      padding-bottom: 0;
+      margin-bottom: 0;
+      border-bottom: 0;
+    }
+
+    .eyebrow {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
       margin-bottom: 14px;
     }
 
-    .summary-title {
-      font-size: 17px;
-      font-weight: 700;
-      color: var(--navy);
-      margin: 0 0 10px;
+    .ring-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
     }
 
-    .stat-big {
-      font-size: 28px;
-      font-weight: 750;
-      color: var(--navy);
-      line-height: 1.2;
+    .ring-wrap {
+      position: relative;
+      width: 118px;
+      height: 118px;
+      flex: 0 0 auto;
     }
 
-    .stat-sub {
-      font-size: 16px;
-      color: var(--muted);
-      margin: 4px 0 10px;
-    }
-
-    .stat-sub.good { color: var(--green); font-weight: 650; }
-
-    progress {
+    .ring-wrap svg {
       width: 100%;
-      height: 14px;
+      height: 100%;
+      transform: rotate(-90deg);
+      display: block;
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .ring-num {
+      font-size: 27px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    .ring-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      font-weight: 600;
+    }
+
+    .ring-meta {
+      flex: 1 1 150px;
+      min-width: 0;
+    }
+
+    .pct-pill {
+      display: inline-block;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 10px;
       border-radius: 999px;
-      overflow: hidden;
-      accent-color: var(--blue);
-      margin: 4px 0 14px;
+      background: var(--maple-soft);
+      color: var(--maple-ink);
+      margin-bottom: 6px;
+    }
+
+    .pct-pill.is-done {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+
+    .remaining-big {
+      font-size: 25px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.18;
+    }
+
+    .remaining-big.is-done { color: var(--green); }
+
+    .window-mini {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 6px 0 0;
+      line-height: 1.4;
     }
 
     .dates-grid {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 10px;
+      margin-top: 18px;
     }
 
-    @media (min-width: 540px) {
+    @media (min-width: 520px) {
       .dates-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     }
 
-    .date-box {
-      background: #ffffff;
+    .date-tile {
+      border-radius: 16px;
+      padding: 14px 16px;
+      background: var(--bg);
       border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px 14px;
+      min-width: 0;
     }
 
-    .date-box-label {
-      font-size: 15px;
-      color: var(--muted);
+    .date-tile.is-safe {
+      background: var(--green-bg);
+      border-color: var(--green-line);
+    }
+
+    .date-tile-label {
       display: block;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
       margin-bottom: 4px;
     }
 
-    .date-box-value {
-      font-size: 20px;
-      font-weight: 700;
-      color: var(--navy);
+    .date-tile.is-safe .date-tile-label { color: var(--green); }
+
+    .date-tile-val {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -0.01em;
     }
+
+    .date-tile.is-safe .date-tile-val { color: #14532d; }
 
     .both-ready {
       background: var(--green-bg);
-      border: 1px solid #a6d8bd;
-      border-radius: 12px;
+      border: 1px solid var(--green-line);
+      color: #14532d;
+      border-radius: 14px;
       padding: 12px 14px;
-      margin-bottom: 14px;
-      font-size: 16px;
+      margin-top: 14px;
+      font-size: 15px;
+      font-weight: 650;
     }
 
+    /* Safety Buffer Bar */
     .buffer-box {
-      border-top: 1px solid var(--line);
-      padding-top: 14px;
-      margin-top: 12px;
+      border-top: 1px solid #f2ede5;
+      padding-top: 16px;
+      margin-top: 18px;
     }
 
-    .buffer-row {
+    .buffer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .buffer-label {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .buffer-presets {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .buffer-custom {
       display: flex;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 8px;
-    }
-
-    .presets {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
       margin-top: 10px;
+      flex-wrap: wrap;
     }
 
     .muted, .hint {
       color: var(--muted);
-      font-size: 15px;
-      margin: 8px 0 0;
+      font-size: 14px;
+      margin: 10px 0 0;
+      line-height: 1.45;
     }
 
+    /* Fields & Bulletproof iOS Inputs */
     .fields {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -241,7 +438,7 @@
       min-width: 0;
     }
 
-    @media (min-width: 540px) {
+    @media (min-width: 520px) {
       .fields.two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
       .field.full { grid-column: 1 / -1; }
     }
@@ -254,7 +451,7 @@
     .field label {
       display: block;
       font-size: 15px;
-      font-weight: 600;
+      font-weight: 650;
       color: var(--ink);
       margin-bottom: 6px;
     }
@@ -268,13 +465,13 @@
       max-width: 100%;
       min-width: 0;
       min-height: 46px;
-      padding: 10px 12px;
-      border: 1.5px solid var(--line);
-      border-radius: 10px;
-      background: #ffffff;
+      padding: 10px 13px;
+      border: 1.5px solid #e2dad0;
+      border-radius: 13px;
+      background: var(--bg);
       color: var(--ink);
       font: inherit;
-      font-size: 17px;
+      font-size: 16px;
       -webkit-appearance: none;
       appearance: none;
     }
@@ -292,14 +489,16 @@
       min-height: 1.3em;
     }
 
-    .buffer-row input[type="number"] {
-      width: 96px;
-      flex: 0 0 96px;
+    .buffer-custom input[type="number"] {
+      width: 84px;
+      flex: 0 0 84px;
       text-align: center;
+      min-height: 42px;
+      padding: 6px 8px;
     }
 
     input:focus, button:focus-visible, summary:focus-visible {
-      outline: 3px solid rgba(23, 107, 135, 0.35);
+      outline: 3px solid rgba(200, 30, 50, 0.28);
       outline-offset: 1px;
     }
 
@@ -309,14 +508,14 @@
       gap: 10px;
       min-height: 44px;
       cursor: pointer;
-      font-size: 17px;
-      font-weight: 500;
+      font-size: 16px;
+      font-weight: 550;
     }
 
     .check-row input[type="checkbox"] {
       width: 22px;
       height: 22px;
-      accent-color: var(--blue);
+      accent-color: var(--maple);
       flex: 0 0 auto;
     }
 
@@ -327,15 +526,15 @@
     }
 
     .field-error {
-      color: var(--red);
-      font-size: 15px;
-      font-weight: 600;
+      color: var(--maple-ink);
+      font-size: 14px;
+      font-weight: 650;
       margin-top: 5px;
-      min-height: 0;
     }
 
     .field-error:empty { display: none; }
 
+    /* Buttons */
     .actions {
       display: flex;
       gap: 10px;
@@ -345,98 +544,194 @@
 
     .btn {
       appearance: none;
-      border: 1px solid var(--line);
-      border-radius: 12px;
+      border: 1px solid #e5dfd6;
+      border-radius: 13px;
       min-height: 44px;
       padding: 10px 16px;
       font: inherit;
-      font-size: 16px;
-      font-weight: 650;
+      font-size: 15px;
+      font-weight: 700;
       background: var(--soft);
-      color: var(--navy);
+      color: var(--ink);
       cursor: pointer;
     }
 
-    .btn:hover:not(:disabled) { background: #e2ecf1; }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn.primary { background: var(--blue); border-color: var(--blue); color: #ffffff; }
-    .btn.primary:hover:not(:disabled) { background: var(--blue-dark); }
-    .btn.danger { background: var(--red-bg); border-color: #e6b8b5; color: var(--red); }
-    .btn.chip { min-width: 56px; padding: 8px 12px; }
-    .btn.chip.active { background: var(--blue); border-color: var(--blue); color: #ffffff; }
+    .btn:hover:not(:disabled) { background: var(--soft-hover); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn.primary { background: var(--maple); border-color: var(--maple); color: #ffffff; }
+    .btn.primary:hover:not(:disabled) { background: var(--maple-dark); }
+    .btn.danger { background: var(--maple-soft); border-color: #f4c2c8; color: var(--maple-ink); }
+    .btn.ghost { background: transparent; border-color: transparent; color: var(--maple); padding: 6px 10px; min-height: 36px; }
+    .btn.pill { border-radius: 999px; min-height: 38px; padding: 6px 14px; font-size: 14px; }
+    .btn.pill.active { background: var(--maple); border-color: var(--maple); color: #ffffff; }
+    .btn.step { min-width: 44px; min-height: 42px; padding: 6px 12px; font-size: 18px; }
 
-    .trip {
-      border-top: 1px solid var(--line);
-      padding: 14px 0;
+    /* Redesigned Trip Cards */
+    .trip-list {
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
 
-    .trip:first-child { border-top: 0; padding-top: 0; }
+    .trip-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 15px 16px;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
 
-    @media (min-width: 540px) {
-      .trip {
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: flex-start;
-      }
+    .trip-card.is-compact {
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 12px 0;
+      border-top: 1px solid #f2ede5;
+    }
+
+    .trip-card.is-compact:first-child { border-top: 0; padding-top: 0; }
+    .trip-card.is-compact:last-child { padding-bottom: 0; }
+
+    .trip-card.is-interactive { cursor: pointer; }
+    .trip-card.is-interactive:hover { border-color: #d7cec0; }
+
+    .trip-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .trip-main { min-width: 0; flex: 1; }
+
+    .trip-title {
+      font-size: 17px;
+      font-weight: 750;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
     }
 
     .trip-dates {
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--navy);
-    }
-
-    .trip-meta {
-      font-size: 16px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .trip-notes {
       font-size: 15px;
       color: var(--muted);
-      margin-top: 2px;
+      margin-top: 3px;
+    }
+
+    .trip-note {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .trip-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .days-pill {
+      display: inline-block;
+      font-size: 14px;
+      font-weight: 750;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .days-pill.is-planned {
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    .days-pill.is-ongoing {
+      background: var(--amber-bg);
+      color: var(--amber);
+    }
+
+    .trip-chevron {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
     }
 
     .trip-badges {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
-      margin-top: 6px;
+      margin-top: 8px;
     }
 
     .badge {
       display: inline-block;
-      font-size: 14px;
-      font-weight: 600;
+      font-size: 13px;
+      font-weight: 650;
       padding: 3px 9px;
       border-radius: 999px;
       background: var(--soft);
-      color: var(--navy);
+      color: var(--muted);
     }
 
-    .badge.pending { background: var(--amber-bg); color: var(--amber); }
-    .badge.warn { background: var(--amber-bg); color: var(--amber); }
+    .badge.pending, .badge.warn {
+      background: var(--amber-bg);
+      color: var(--amber);
+    }
 
-    .trip-actions {
+    .trip-expand {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #f2ede5;
+      display: flex;
+      gap: 10px;
+    }
+
+    .trip-expand .btn { flex: 1; }
+
+    /* Result Cards */
+    .result-card {
+      border-radius: 16px;
+      padding: 15px 16px;
+      margin-top: 14px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+    }
+
+    .result-card:empty { display: none; }
+    .result-card.is-good { background: var(--green-bg); border-color: var(--green-line); color: #14532d; }
+    .result-card.is-short { background: var(--maple-soft); border-color: #f4c2c8; color: var(--maple-ink); }
+
+    .result-big {
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .result-sub {
+      font-size: 15px;
+      font-weight: 650;
+      margin-top: 4px;
+    }
+
+    .result-win {
+      font-size: 14px;
+      opacity: 0.85;
+      margin-top: 4px;
+    }
+
+    .preset-chips {
       display: flex;
       gap: 8px;
-      flex: 0 0 auto;
+      flex-wrap: wrap;
+      margin-top: 10px;
     }
 
-    .result-box {
-      background: var(--soft);
-      border-radius: 12px;
-      padding: 12px 14px;
-      margin-top: 12px;
-      font-size: 16px;
-    }
-
-    .result-box:empty { display: none; }
-
+    /* Advanced Pre-PR Periods */
     details {
       margin-top: 16px;
       border-top: 1px solid var(--line);
@@ -445,8 +740,8 @@
 
     summary {
       cursor: pointer;
-      font-weight: 650;
-      color: var(--navy);
+      font-weight: 700;
+      color: var(--ink);
       min-height: 44px;
       display: flex;
       align-items: center;
@@ -466,277 +761,446 @@
     }
 
     .link {
-      color: var(--blue);
-      font-weight: 600;
-      font-size: 16px;
+      color: var(--maple);
+      font-weight: 650;
+      font-size: 15px;
       display: inline-block;
       margin-top: 10px;
+      text-decoration: none;
+    }
+
+    .link:hover { text-decoration: underline; }
+
+    /* Fixed Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 45;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--line);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .bottom-nav-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 0;
+      border-radius: 14px;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 6px;
+      min-height: 52px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .nav-btn.active {
+      background: var(--maple-soft);
+      color: var(--maple);
+    }
+
+    .view-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 4px 0 14px;
+      flex-wrap: wrap;
+    }
+
+    .view-header h2 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .view-sub {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 2px 0 0;
     }
 
     .hidden { display: none !important; }
 
     dialog {
       border: 0;
-      border-radius: 16px;
-      padding: 20px;
-      max-width: 480px;
+      border-radius: 20px;
+      padding: 22px;
+      max-width: 460px;
       width: calc(100% - 28px);
-      box-shadow: 0 12px 36px rgba(16, 42, 67, 0.25);
+      box-shadow: 0 16px 40px rgba(28, 25, 23, 0.25);
     }
 
-    dialog::backdrop { background: rgba(16, 42, 67, 0.45); }
+    dialog::backdrop { background: rgba(28, 25, 23, 0.45); }
 
     #toast {
       position: fixed;
       left: 50%;
-      bottom: 18px;
+      bottom: calc(82px + env(safe-area-inset-bottom, 0px));
       transform: translateX(-50%);
-      background: var(--navy);
+      background: var(--ink);
       color: #ffffff;
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 12px 16px;
       display: flex;
       align-items: center;
       gap: 12px;
-      box-shadow: 0 6px 24px rgba(16, 42, 67, 0.35);
+      box-shadow: 0 8px 28px rgba(28, 25, 23, 0.35);
       max-width: calc(100% - 28px);
       z-index: 100;
-      font-size: 16px;
+      font-size: 15px;
+      font-weight: 600;
     }
 
     #toast .btn {
       background: #ffffff;
-      color: var(--navy);
+      color: var(--ink);
       border: 0;
-      min-height: 38px;
+      min-height: 36px;
       padding: 6px 12px;
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="header-inner">
-      <h1>Canadian Citizenship Tracker</h1>
-      <button id="syncPill" type="button" class="sync-pill">Loading…</button>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button id="brandHomeBtn" type="button" class="brand" aria-label="Go to Home">
+        <span class="brand-icon" aria-hidden="true">🍁</span>
+        <span class="brand-title">Citizenship Tracker</span>
+      </button>
+      <div class="topbar-right">
+        <button id="syncPill" type="button" class="sync-pill">Loading…</button>
+        <button id="openSettingsBtn" type="button" class="icon-btn" aria-label="Settings" title="Settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <main class="wrap">
     <div id="banners" aria-live="polite"></div>
 
-    <section id="summary" class="card">
-      <h2>Eligibility summary</h2>
-      <div id="summaryBlocks"></div>
+    <!-- VIEW 1: HOME -->
+    <div id="viewHome">
+      <section id="summary" class="card">
+        <div id="summaryBlocks"></div>
 
-      <div class="buffer-box">
-        <label for="bufferInput"><strong>Safety buffer (days)</strong></label>
-        <div class="buffer-row">
-          <button id="bufferMinus" type="button" class="btn" aria-label="Decrease safety buffer by 5 days">−</button>
-          <input id="bufferInput" type="number" min="0" max="120" step="1" value="30" aria-describedby="bufferError">
-          <button id="bufferPlus" type="button" class="btn" aria-label="Increase safety buffer by 5 days">+</button>
+        <div class="buffer-box">
+          <div class="buffer-top">
+            <label for="bufferInput" class="buffer-label">Safety buffer</label>
+            <div class="buffer-presets" id="bufferPresets">
+              <button type="button" class="btn pill" data-buffer="0">Off</button>
+              <button type="button" class="btn pill" data-buffer="15">+15d</button>
+              <button type="button" class="btn pill" data-buffer="30">+30d</button>
+              <button type="button" class="btn pill" data-buffer="60">+60d</button>
+            </div>
+          </div>
+          <div class="buffer-custom">
+            <button id="bufferMinus" type="button" class="btn step" aria-label="Decrease safety buffer by 5 days">−</button>
+            <input id="bufferInput" type="number" min="0" max="120" step="1" value="30" aria-describedby="bufferError">
+            <button id="bufferPlus" type="button" class="btn step" aria-label="Increase safety buffer by 5 days">+</button>
+            <span class="muted" style="margin:0;">days extra</span>
+          </div>
+          <div id="bufferError" class="field-error" role="alert"></div>
         </div>
-        <div class="presets" id="bufferPresets">
-          <button type="button" class="btn chip" data-buffer="0">0</button>
-          <button type="button" class="btn chip" data-buffer="15">15</button>
-          <button type="button" class="btn chip" data-buffer="30">30</button>
-          <button type="button" class="btn chip" data-buffer="60">60</button>
+
+        <p id="summaryBasis" class="muted"></p>
+      </section>
+
+      <section id="homeUpcomingSection" class="card hidden">
+        <div class="card-head">
+          <h2>Trips now and coming up</h2>
+          <button type="button" class="btn ghost" id="homeSeeUpcomingBtn">Manage →</button>
         </div>
-        <div id="bufferError" class="field-error" role="alert"></div>
+        <div id="homeUpcomingList"></div>
+      </section>
+
+      <section id="homeRecentCard" class="card">
+        <div class="card-head">
+          <h2>Recent trips</h2>
+          <button type="button" class="btn ghost" id="homeSeeAllTripsBtn">See all →</button>
+        </div>
+        <div id="homeRecentList"></div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="homeAddTripBtn" style="flex:1;">+ Add a trip</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: TRIPS -->
+    <div id="viewTrips" class="hidden">
+      <div class="view-header">
+        <div>
+          <h2>Travel history</h2>
+          <p id="tripsSubtitle" class="view-sub">Tap any trip to edit or delete</p>
+        </div>
+        <button id="toggleAddTripBtn" type="button" class="btn primary">+ Add trip</button>
       </div>
 
-      <p id="summaryBasis" class="muted"></p>
-      <p id="summaryWindow" class="muted"></p>
-    </section>
+      <section id="tripFormSection" class="card hidden">
+        <div class="card-head">
+          <h2 id="tripFormTitle">Add a trip</h2>
+          <button id="fCloseTop" type="button" class="btn ghost">Close</button>
+        </div>
+        <form id="tripForm" novalidate>
+          <div class="fields two-col">
+            <div class="field">
+              <label for="fDeparture">Leave Canada</label>
+              <input id="fDeparture" type="date" aria-describedby="fDepartureErr">
+              <div id="fDepartureErr" class="field-error" role="alert"></div>
+            </div>
 
-    <section id="tripFormSection" class="card">
-      <h2 id="tripFormTitle">Add a trip</h2>
-      <form id="tripForm" novalidate>
+            <div class="field" id="fReturnWrap">
+              <label for="fReturn">Return to Canada</label>
+              <input id="fReturn" type="date" aria-describedby="fReturnErr">
+              <div id="fReturnErr" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="field full">
+              <label class="check-row" for="fStillAway">
+                <input id="fStillAway" type="checkbox">
+                <span>Still away (not back yet)</span>
+              </label>
+            </div>
+
+            <div class="field full hidden" id="fExpectedReturnWrap">
+              <label for="fExpectedReturn">Expected return (optional)</label>
+              <input id="fExpectedReturn" type="date" aria-describedby="fExpectedReturnErr">
+              <div id="fExpectedReturnErr" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="field full">
+              <p id="fHint" class="hint" style="margin-top:0;" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label for="fDestination">Destination</label>
+              <input id="fDestination" type="text" maxlength="100" placeholder="e.g. India, USA" aria-describedby="fDestinationErr">
+              <div id="fDestinationErr" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="field">
+              <label for="fNotes">Notes (optional)</label>
+              <input id="fNotes" type="text" maxlength="300" placeholder="e.g. Returned via Toronto" aria-describedby="fNotesErr">
+              <div id="fNotesErr" class="field-error" role="alert"></div>
+            </div>
+
+            <div class="field full">
+              <span style="display:block;font-size:15px;font-weight:650;margin-bottom:6px;">Who travelled</span>
+              <div class="checks-inline">
+                <label class="check-row" for="fTravP1">
+                  <input id="fTravP1" type="checkbox" checked>
+                  <span>Applicant</span>
+                </label>
+                <label class="check-row" for="fTravP2">
+                  <input id="fTravP2" type="checkbox" checked>
+                  <span>Spouse</span>
+                </label>
+              </div>
+              <div id="fTravellersErr" class="field-error" role="alert"></div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="fSave" type="submit" class="btn primary">Save trip</button>
+            <button id="fCancel" type="button" class="btn">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="upcomingSection" class="hidden" style="margin-bottom:18px;">
+        <h3 style="font-size:14px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin:0 0 10px 4px;">Now and coming up</h3>
+        <div id="upcomingList" class="trip-list"></div>
+      </section>
+
+      <section id="historySection">
+        <div id="historyList" class="trip-list"></div>
+      </section>
+    </div>
+
+    <!-- VIEW 3: PLAN & CHECK -->
+    <div id="viewPlan" class="hidden">
+      <div class="view-header">
+        <div>
+          <h2>Plan &amp; Check</h2>
+          <p class="view-sub">Test apply dates or possible future trips without saving</p>
+        </div>
+      </div>
+
+      <section id="checkDate" class="card">
+        <h2>Check another apply date</h2>
+        <p class="muted" style="margin-top:0;margin-bottom:14px;">See how many days you'll have if you apply on a specific date.</p>
+        <div class="fields">
+          <div class="field">
+            <label for="cDate">If we apply on…</label>
+            <input id="cDate" type="date">
+          </div>
+        </div>
+        <div id="cPresets" class="preset-chips"></div>
+        <div id="cResult" class="result-card" aria-live="polite"></div>
+      </section>
+
+      <section id="whatif" class="card">
+        <h2>What if we take a trip?</h2>
+        <p class="muted" style="margin-top:0;margin-bottom:14px;">Test a possible trip without saving it to your travel log.</p>
         <div class="fields two-col">
           <div class="field">
-            <label for="fDeparture">Departure from Canada</label>
-            <input id="fDeparture" type="date" aria-describedby="fDepartureErr">
-            <div id="fDepartureErr" class="field-error" role="alert"></div>
+            <label for="wDeparture">Leave Canada</label>
+            <input id="wDeparture" type="date" aria-describedby="wError">
           </div>
-
-          <div class="field" id="fReturnWrap">
-            <label for="fReturn">Return to Canada</label>
-            <input id="fReturn" type="date" aria-describedby="fReturnErr">
-            <div id="fReturnErr" class="field-error" role="alert"></div>
+          <div class="field">
+            <label for="wReturn">Return to Canada</label>
+            <input id="wReturn" type="date" aria-describedby="wError">
           </div>
+        </div>
+        <div id="wError" class="field-error" role="alert"></div>
+        <div class="actions">
+          <button id="wCheck" type="button" class="btn primary">Check impact</button>
+        </div>
+        <div id="wResult" class="result-card" aria-live="polite"></div>
+      </section>
 
-          <div class="field full">
-            <label class="check-row" for="fStillAway">
-              <input id="fStillAway" type="checkbox">
-              <span>Still away (not back yet)</span>
+      <section id="notes" class="card">
+        <h2>Important notes</h2>
+        <p class="muted" style="margin-top:0;">This is a planning aid, not an official IRCC decision. It counts the 5 years before the signing date (the signing day itself is not included). Days spent fully outside Canada count as days away. The day they leave and the day they return count as days in Canada. Before applying, check every trip with IRCC's physical presence calculator, and compare against the CBSA travel history and US I-94 records. Keep passports, tickets and boarding passes as evidence. Days in prison or on probation or parole don't count and aren't tracked here.</p>
+      </section>
+    </div>
+
+    <!-- VIEW 4: SETTINGS -->
+    <div id="viewSettings" class="hidden">
+      <div class="view-header">
+        <div>
+          <h2>Settings</h2>
+          <p class="view-sub">Household dates and phone sync</p>
+        </div>
+        <button id="settingsBackBtn" type="button" class="btn">← Back</button>
+      </div>
+
+      <section id="settings" class="card">
+        <h2>Household settings</h2>
+        <div class="fields">
+          <div class="field">
+            <label class="check-row" for="sIncludePlanned">
+              <input id="sIncludePlanned" type="checkbox" checked>
+              <span>Include planned trips in earliest date</span>
             </label>
           </div>
 
-          <div class="field full hidden" id="fExpectedReturnWrap">
-            <label for="fExpectedReturn">Expected return (optional)</label>
-            <input id="fExpectedReturn" type="date" aria-describedby="fExpectedReturnErr">
-            <div id="fExpectedReturnErr" class="field-error" role="alert"></div>
-          </div>
-
-          <div class="field full">
-            <p id="fHint" class="hint" aria-live="polite"></p>
+          <div class="field" id="sPrBothWrap">
+            <label for="sPrBoth">PR date (both)</label>
+            <input id="sPrBoth" type="date" aria-describedby="sPrError">
           </div>
 
           <div class="field">
-            <label for="fDestination">Destination</label>
-            <input id="fDestination" type="text" maxlength="100" placeholder="e.g. India, USA" aria-describedby="fDestinationErr">
-            <div id="fDestinationErr" class="field-error" role="alert"></div>
+            <label class="check-row" for="sPrSplit">
+              <input id="sPrSplit" type="checkbox">
+              <span>Spouse has a different PR date</span>
+            </label>
           </div>
 
-          <div class="field">
-            <label for="fNotes">Notes (optional)</label>
-            <input id="fNotes" type="text" maxlength="300" placeholder="Flight info, passport stamp, etc." aria-describedby="fNotesErr">
-            <div id="fNotesErr" class="field-error" role="alert"></div>
-          </div>
-
-          <div class="field full">
-            <span style="display:block;font-size:15px;font-weight:600;margin-bottom:6px;">Who travelled</span>
-            <div class="checks-inline">
-              <label class="check-row" for="fTravP1">
-                <input id="fTravP1" type="checkbox" checked>
-                <span>Applicant</span>
-              </label>
-              <label class="check-row" for="fTravP2">
-                <input id="fTravP2" type="checkbox" checked>
-                <span>Spouse</span>
-              </label>
+          <div class="fields two-col hidden" id="sPrSplitWrap">
+            <div class="field">
+              <label for="sPrP1">Applicant PR date</label>
+              <input id="sPrP1" type="date" aria-describedby="sPrError">
             </div>
-            <div id="fTravellersErr" class="field-error" role="alert"></div>
+            <div class="field">
+              <label for="sPrP2">Spouse PR date</label>
+              <input id="sPrP2" type="date" aria-describedby="sPrError">
+            </div>
           </div>
+          <div id="sPrError" class="field-error" role="alert"></div>
         </div>
-
         <div class="actions">
-          <button id="fSave" type="submit" class="btn primary">Save trip</button>
-          <button id="fCancel" type="button" class="btn hidden">Cancel</button>
-        </div>
-      </form>
-    </section>
-
-    <section id="upcomingSection" class="card hidden">
-      <h2>Trips now and coming up</h2>
-      <div id="upcomingList"></div>
-    </section>
-
-    <section id="historySection" class="card">
-      <h2>Travel history</h2>
-      <div id="historyList"></div>
-    </section>
-
-    <section id="whatif" class="card">
-      <h2>What-if trip check</h2>
-      <p class="muted" style="margin-top:0;margin-bottom:12px;">Test a possible trip without saving it.</p>
-      <div class="fields two-col">
-        <div class="field">
-          <label for="wDeparture">Possible departure</label>
-          <input id="wDeparture" type="date" aria-describedby="wError">
-        </div>
-        <div class="field">
-          <label for="wReturn">Possible return</label>
-          <input id="wReturn" type="date" aria-describedby="wError">
-        </div>
-      </div>
-      <div id="wError" class="field-error" role="alert"></div>
-      <div class="actions">
-        <button id="wCheck" type="button" class="btn primary">Check</button>
-      </div>
-      <div id="wResult" class="result-box" aria-live="polite"></div>
-    </section>
-
-    <section id="checkDate" class="card">
-      <h2>Check a specific date</h2>
-      <div class="fields">
-        <div class="field">
-          <label for="cDate">Signing date to check</label>
-          <input id="cDate" type="date">
-        </div>
-      </div>
-      <div id="cResult" class="result-box" aria-live="polite"></div>
-    </section>
-
-    <section id="settings" class="card">
-      <h2>Household settings</h2>
-      <div class="fields">
-        <div class="field">
-          <label class="check-row" for="sIncludePlanned">
-            <input id="sIncludePlanned" type="checkbox" checked>
-            <span>Include planned trips in earliest date</span>
-          </label>
+          <button id="sPrSave" type="button" class="btn primary">Save PR date</button>
         </div>
 
-        <div class="field" id="sPrBothWrap">
-          <label for="sPrBoth">PR date (both)</label>
-          <input id="sPrBoth" type="date" aria-describedby="sPrError">
-        </div>
+        <details id="sAdvanced">
+          <summary>Advanced: time in Canada before PR</summary>
+          <p class="muted">Only for time spent in Canada as a visitor, student, worker or protected person before becoming a PR. Counts as half a day each, up to 365 days.</p>
+          <div id="trPeriodsContainer"></div>
+          <div id="trError" class="field-error" role="alert"></div>
+          <div class="actions">
+            <button id="trSave" type="button" class="btn primary">Save pre-PR periods</button>
+          </div>
+        </details>
+      </section>
 
-        <div class="field">
-          <label class="check-row" for="sPrSplit">
-            <input id="sPrSplit" type="checkbox">
-            <span>Spouse has a different PR date</span>
-          </label>
-        </div>
-
-        <div class="fields two-col hidden" id="sPrSplitWrap">
+      <section id="device" class="card">
+        <h2>This phone</h2>
+        <p class="muted" style="margin-top:0;margin-bottom:14px;">Stored on this phone only — never saved to GitHub.</p>
+        <div class="fields">
           <div class="field">
-            <label for="sPrP1">Applicant PR date</label>
-            <input id="sPrP1" type="date" aria-describedby="sPrError">
+            <label for="dName">Phone name</label>
+            <input id="dName" type="text" maxlength="40" placeholder="e.g. Mom's phone">
           </div>
           <div class="field">
-            <label for="sPrP2">Spouse PR date</label>
-            <input id="sPrP2" type="date" aria-describedby="sPrError">
+            <label for="dToken">GitHub token</label>
+            <input id="dToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste fine-grained token">
           </div>
         </div>
-        <div id="sPrError" class="field-error" role="alert"></div>
-      </div>
-      <div class="actions">
-        <button id="sPrSave" type="button" class="btn primary">Save PR date</button>
-      </div>
-
-      <details id="sAdvanced">
-        <summary>Advanced: time in Canada before PR</summary>
-        <p class="muted">Only for time spent in Canada as a visitor, student, worker or protected person before becoming a PR. Counts as half a day each, up to 365 days.</p>
-        <div id="trPeriodsContainer"></div>
-        <div id="trError" class="field-error" role="alert"></div>
         <div class="actions">
-          <button id="trSave" type="button" class="btn primary">Save pre-PR periods</button>
+          <button id="dTest" type="button" class="btn primary">Test token</button>
+          <button id="dRemove" type="button" class="btn">Remove token</button>
+          <button id="dDiscard" type="button" class="btn danger" disabled>Discard unsaved changes</button>
         </div>
-      </details>
-    </section>
-
-    <section id="device" class="card">
-      <h2>This phone</h2>
-      <p class="muted" style="margin-top:0;margin-bottom:12px;">Stored on this phone only — never saved to GitHub.</p>
-      <div class="fields">
-        <div class="field">
-          <label for="dName">Phone name</label>
-          <input id="dName" type="text" maxlength="40" placeholder="e.g. Mom's phone">
-        </div>
-        <div class="field">
-          <label for="dToken">GitHub token</label>
-          <input id="dToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste fine-grained token">
-        </div>
-      </div>
-      <div class="actions">
-        <button id="dTest" type="button" class="btn primary">Test token</button>
-        <button id="dRemove" type="button" class="btn">Remove token</button>
-        <button id="dDiscard" type="button" class="btn danger" disabled>Discard unsaved changes</button>
-      </div>
-      <div id="dTestResult" class="result-box" aria-live="polite"></div>
-      <p id="dLastSynced" class="muted"></p>
-      <a class="link" href="https://github.com/Future-Idea/Canadian-citizenship-tracker/commits/main/data.json" target="_blank" rel="noopener">See saved data on GitHub</a>
-    </section>
-
-    <section id="notes" class="card">
-      <h2>Important notes</h2>
-      <p class="muted" style="margin-top:0;">This is a planning aid, not an official IRCC decision. It counts the 5 years before the signing date (the signing day itself is not included). Days spent fully outside Canada count as days away. The day they leave and the day they return count as days in Canada. Before applying, check every trip with IRCC's physical presence calculator, and compare against the CBSA travel history and US I-94 records. Keep passports, tickets and boarding passes as evidence. Days in prison or on probation or parole don't count and aren't tracked here.</p>
-    </section>
+        <div id="dTestResult" class="result-card" aria-live="polite"></div>
+        <p id="dLastSynced" class="muted"></p>
+        <a class="link" href="https://github.com/Future-Idea/Canadian-citizenship-tracker/commits/main/data.json" target="_blank" rel="noopener">See saved data on GitHub →</a>
+      </section>
+    </div>
   </main>
 
+  <nav class="bottom-nav" aria-label="Primary navigation">
+    <div class="bottom-nav-inner">
+      <button type="button" class="nav-btn active" data-nav="home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20h14V9.5"></path></svg>
+        <span>Home</span>
+      </button>
+      <button type="button" class="nav-btn" data-nav="trips">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"></path></svg>
+        <span id="navTripsLabel">Trips</span>
+      </button>
+      <button type="button" class="nav-btn" data-nav="plan">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+        <span>Plan &amp; Check</span>
+      </button>
+    </div>
+  </nav>
+
   <dialog id="conflictDialog" aria-labelledby="conflictTitle">
-    <h2 id="conflictTitle" style="margin-top:0;color:var(--navy);">Sync conflict</h2>
+    <h2 id="conflictTitle" style="margin-top:0;">Sync conflict</h2>
     <p id="conflictText"></p>
     <div class="actions">
       <button id="conflictMine" type="button" class="btn primary">Keep mine</button>
