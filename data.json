@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20T20:04:10.227Z",
+  "updatedAt": "2026-12-20T20:04:14.115Z",
   "updatedBy": "Saurav phone",
   "settings": {
-    "bufferDays": 5,
+    "bufferDays": 10,
     "includePlannedTrips": true
   },
   "people": [
