@@ -460,7 +460,8 @@
     input[type="date"],
     input[type="text"],
     input[type="number"],
-    input[type="password"] {
+    input[type="password"],
+    select {
       display: block;
       width: 100%;
       max-width: 100%;
@@ -476,6 +477,78 @@
       -webkit-appearance: none;
       appearance: none;
     }
+
+    select {
+      height: 46px;
+      line-height: 1.2;
+      white-space: nowrap;
+      padding: 0 30px 0 12px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b635b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 9px center;
+      background-size: 16px 16px;
+    }
+
+    select::picker-icon {
+      display: none;
+    }
+
+    .dest-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .dest-row {
+      display: grid;
+      grid-template-columns: minmax(0, 108px) minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .dest-row.is-single {
+      grid-template-columns: minmax(0, 108px) minmax(0, 1fr);
+    }
+
+    .dest-remove {
+      appearance: none;
+      border: 1px solid #e5dfd6;
+      border-radius: 12px;
+      background: var(--soft);
+      color: var(--muted);
+      width: 42px;
+      height: 46px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+    }
+
+    .dest-remove:hover { background: var(--soft-hover); color: var(--ink); }
+
+    .dest-add-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .dest-preview {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dest-preview:empty { display: none; }
 
     input[type="date"] {
       inline-size: 100%;
@@ -1031,13 +1104,17 @@
               <p id="fHint" class="hint" style="margin-top:0;" aria-live="polite"></p>
             </div>
 
-            <div class="field">
-              <label for="fDestination">Destination</label>
-              <input id="fDestination" type="text" maxlength="100" placeholder="e.g. St. Louis, USA or India &amp; USA" aria-describedby="fDestinationErr">
+            <div class="field full">
+              <span style="display:block;font-size:15px;font-weight:650;margin-bottom:6px;">Destinations</span>
+              <div id="fDestRows" class="dest-rows"></div>
+              <div class="dest-add-row">
+                <button id="fAddDest" type="button" class="btn danger" style="min-height:40px;padding:7px 14px;font-size:14px;">+ Add another destination</button>
+              </div>
+              <div id="fDestPreview" class="dest-preview" aria-live="polite"></div>
               <div id="fDestinationErr" class="field-error" role="alert"></div>
             </div>
 
-            <div class="field">
+            <div class="field full">
               <label for="fNotes">Notes (optional)</label>
               <input id="fNotes" type="text" maxlength="300" placeholder="e.g. Returned via Toronto" aria-describedby="fNotesErr">
               <div id="fNotesErr" class="field-error" role="alert"></div>

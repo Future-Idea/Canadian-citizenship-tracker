@@ -29,6 +29,19 @@ let activeConflictId = null;
 let trDraft = { p1: [], p2: [] };
 let trDirty = false;
 
+// Draft destination rows inside Add/Edit trip form
+const COUNTRIES = [
+  { code: "US", name: "USA", stripRe: /(?:,\s*|\s+)(?:u\.?s\.?a\.?|united states|u\.?s\.?)$/i, exactRe: /^(?:u\.?s\.?a\.?|united states|u\.?s\.?)$/i },
+  { code: "IN", name: "India", stripRe: /(?:,\s*|\s+)india$/i, exactRe: /^india$/i },
+  { code: "GB", name: "UK", stripRe: /(?:,\s*|\s+)(?:u\.?k\.?|united kingdom)$/i, exactRe: /^(?:u\.?k\.?|united kingdom)$/i },
+  { code: "MX", name: "Mexico", stripRe: /(?:,\s*|\s+)mexico$/i, exactRe: /^mexico$/i },
+  { code: "EU", name: "Europe", stripRe: /(?:,\s*|\s+)europe$/i, exactRe: /^europe$/i },
+  { code: "AE", name: "UAE", stripRe: /(?:,\s*|\s+)(?:u\.?a\.?e\.?|united arab emirates)$/i, exactRe: /^(?:u\.?a\.?e\.?|united arab emirates)$/i },
+  { code: "OTHER", name: "Other", stripRe: null, exactRe: null },
+];
+const COUNTRY_MAP = new Map(COUNTRIES.map((c) => [c.code, c]));
+let destRows = [{ country: "", place: "" }];
+
 function setView(view, { scrollTop = true } = {}) {
   if (view !== "settings") {
     previousView = view;
@@ -1022,6 +1035,122 @@ function syncStillAwayVisibility() {
   updateTripHint();
 }
 
+function parseDestinationToRows(dest) {
+  const raw = String(dest || "").trim();
+  if (!raw) return [{ country: "", place: "" }];
+  const stops = parseDestinationStops(raw);
+  return stops.map(({ code, label }) => {
+    const c = COUNTRY_MAP.get(code);
+    if (!c || code === "OTHER") {
+      return { country: "OTHER", place: label };
+    }
+    if (c.exactRe && c.exactRe.test(label)) {
+      return { country: code, place: "" };
+    }
+    const stripped = c.stripRe ? label.replace(c.stripRe, "").trim() : label;
+    return { country: code, place: stripped };
+  });
+}
+
+function buildDestinationStopsFromRows(rows) {
+  const out = [];
+  for (const r of rows) {
+    const place = (r.place || "").trim();
+    const code = r.country || "";
+    if (code && code !== "OTHER") {
+      const name = COUNTRY_MAP.get(code)?.name || "";
+      const label = place ? `${place}, ${name}` : name;
+      if (label) out.push({ code, label });
+    } else if (place) {
+      out.push({ code: detectCountryCode(place), label: place });
+    }
+  }
+  return out;
+}
+
+function formatRowsToDestination(rows) {
+  return buildDestinationStopsFromRows(rows)
+    .map((s) => s.label)
+    .join(" & ");
+}
+
+function renderDestPreview() {
+  const host = $("fDestPreview");
+  host.replaceChildren();
+  const stops = buildDestinationStopsFromRows(destRows);
+  for (const stop of stops) {
+    const chip = document.createElement("span");
+    chip.className = "dest-chip";
+    chip.appendChild(createFlagSvg(stop.code));
+    const lbl = document.createElement("span");
+    lbl.textContent = stop.label;
+    chip.appendChild(lbl);
+    host.appendChild(chip);
+  }
+}
+
+function renderDestRows() {
+  const host = $("fDestRows");
+  host.replaceChildren();
+
+  destRows.forEach((row, idx) => {
+    const line = document.createElement("div");
+    line.className = `dest-row${destRows.length === 1 ? " is-single" : ""}`;
+
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", `Destination ${idx + 1} country`);
+    const blankOpt = document.createElement("option");
+    blankOpt.value = "";
+    blankOpt.textContent = "Country…";
+    sel.appendChild(blankOpt);
+    for (const c of COUNTRIES) {
+      const opt = document.createElement("option");
+      opt.value = c.code;
+      opt.textContent = c.name;
+      if (row.country === c.code) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    sel.addEventListener("change", () => {
+      destRows[idx].country = sel.value;
+      placeInput.placeholder =
+        sel.value === "OTHER" ? "Country / city" : "City (optional)";
+      renderDestPreview();
+    });
+
+    const placeInput = document.createElement("input");
+    placeInput.type = "text";
+    placeInput.maxLength = 80;
+    placeInput.value = row.place;
+    placeInput.setAttribute("aria-label", `Destination ${idx + 1} city or place`);
+    placeInput.placeholder =
+      row.country === "OTHER" ? "Country / city" : "City (optional)";
+    placeInput.addEventListener("input", () => {
+      destRows[idx].place = placeInput.value;
+      renderDestPreview();
+    });
+
+    line.append(sel, placeInput);
+
+    if (destRows.length > 1) {
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "dest-remove";
+      rm.textContent = "✕";
+      rm.setAttribute("aria-label", `Remove destination ${idx + 1}`);
+      rm.addEventListener("click", () => {
+        destRows.splice(idx, 1);
+        renderDestRows();
+      });
+      line.appendChild(rm);
+    }
+
+    host.appendChild(line);
+  });
+
+  $("fAddDest").classList.toggle("hidden", destRows.length >= 5);
+  renderDestPreview();
+}
+
 function resetTripFormFields() {
   editingTripId = null;
   $("tripFormTitle").textContent = "Add a trip";
@@ -1029,7 +1158,8 @@ function resetTripFormFields() {
   $("fReturn").value = "";
   $("fStillAway").checked = false;
   $("fExpectedReturn").value = "";
-  $("fDestination").value = "";
+  destRows = [{ country: "", place: "" }];
+  renderDestRows();
   $("fNotes").value = "";
   $("fTravP1").checked = true;
   $("fTravP2").checked = true;
@@ -1060,7 +1190,8 @@ function startEditTrip(trip) {
   $("fStillAway").checked = trip.status === "ongoing";
   $("fReturn").value = trip.return || "";
   $("fExpectedReturn").value = trip.expectedReturn || "";
-  $("fDestination").value = trip.destination || "";
+  destRows = parseDestinationToRows(trip.destination);
+  renderDestRows();
   $("fNotes").value = trip.notes || "";
   $("fTravP1").checked = trip.travellers.includes("p1");
   $("fTravP2").checked = trip.travellers.includes("p2");
@@ -1161,6 +1292,13 @@ $("fDeparture").addEventListener("input", updateTripHint);
 $("fReturn").addEventListener("input", updateTripHint);
 $("fExpectedReturn").addEventListener("input", updateTripHint);
 $("fStillAway").addEventListener("change", syncStillAwayVisibility);
+$("fAddDest").addEventListener("click", () => {
+  if (destRows.length >= 5) return;
+  const used = new Set(destRows.map((r) => r.country));
+  const nextCountry = used.has("US") && !used.has("IN") ? "IN" : used.has("IN") && !used.has("US") ? "US" : "";
+  destRows.push({ country: nextCountry, place: "" });
+  renderDestRows();
+});
 
 $("tripForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -1176,7 +1314,7 @@ $("tripForm").addEventListener("submit", (e) => {
       return: $("fReturn").value,
       stillAway: $("fStillAway").checked,
       expectedReturn: $("fExpectedReturn").value,
-      destination: $("fDestination").value,
+      destination: formatRowsToDestination(destRows),
       notes: $("fNotes").value,
       travellers,
     },
@@ -1414,5 +1552,6 @@ window.addEventListener("online", () => {
 
 lastVisibilityLoad = Date.now();
 setView("home", { scrollTop: false });
+renderDestRows();
 renderAll(store.getState());
 store.load();
