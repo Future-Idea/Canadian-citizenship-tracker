@@ -48,25 +48,144 @@ function setView(view, { scrollTop = true } = {}) {
   }
 }
 
-function destinationFlags(dest) {
-  const s = String(dest || "");
-  const rules = [
-    { re: /\b(india|delhi|mumbai|bangalore|bengaluru|hyderabad|chennai|kolkata|punjab|gujarat|ahmedabad|jaipur|pune)\b/i, flag: "🇮🇳" },
-    { re: /\b(usa|u\.s\.a\.|u\.s\.|united states|america|new york|ny|southampton|florida|california|texas|seattle|boston|chicago|miami|jersey|atlanta|vegas|hawaii)\b/i, flag: "🇺🇸" },
-    { re: /\b(uk|u\.k\.|england|london|britain|scotland)\b/i, flag: "🇬🇧" },
-    { re: /\b(mexico|cancun|cabo)\b/i, flag: "🇲🇽" },
-    { re: /\b(europe|france|paris|italy|rome|spain|germany|greece|switzerland)\b/i, flag: "🇪🇺" },
-    { re: /\b(dubai|uae|abu dhabi)\b/i, flag: "🇦🇪" },
-    { re: /\b(cruise)\b/i, flag: "🚢" },
-  ];
-  const matches = [];
-  for (const r of rules) {
-    const m = r.re.exec(s);
-    if (m) matches.push({ idx: m.index, flag: r.flag });
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    el.setAttribute(k, String(v));
   }
-  matches.sort((a, b) => a.idx - b.idx);
-  const uniq = [...new Set(matches.map((m) => m.flag))];
-  return uniq.length > 0 ? uniq.join(" ") : "✈️";
+  return el;
+}
+
+function detectCountryCode(text) {
+  const s = String(text || "");
+  if (/\b(india|delhi|mumbai|bangalore|bengaluru|hyderabad|chennai|kolkata|punjab|gujarat|ahmedabad|jaipur|pune|goa|kerala|amritsar|chandigarh)\b/i.test(s)) {
+    return "IN";
+  }
+  if (/\b(usa|u\.s\.a\.|u\.s\.|united states|america|new york|ny|southampton|st\.?\s*louis|missouri|florida|california|texas|seattle|boston|chicago|miami|jersey|atlanta|vegas|hawaii|dallas|houston|detroit|buffalo)\b/i.test(s)) {
+    return "US";
+  }
+  if (/\b(uk|u\.k\.|england|london|britain|scotland|manchester)\b/i.test(s)) {
+    return "GB";
+  }
+  if (/\b(mexico|cancun|cabo|puerto vallarta)\b/i.test(s)) {
+    return "MX";
+  }
+  if (/\b(europe|france|paris|italy|rome|spain|germany|greece|switzerland|portugal|netherlands|amsterdam)\b/i.test(s)) {
+    return "EU";
+  }
+  if (/\b(dubai|uae|abu dhabi)\b/i.test(s)) {
+    return "AE";
+  }
+  return "OTHER";
+}
+
+function createFlagSvg(code) {
+  const svg = svgEl("svg", {
+    class: "flag-svg",
+    viewBox: "0 0 22 15",
+    "aria-hidden": "true",
+  });
+
+  if (code === "US") {
+    svg.appendChild(svgEl("rect", { width: 22, height: 15, fill: "#ffffff" }));
+    svg.appendChild(
+      svgEl("path", {
+        fill: "#b22234",
+        d: "M0 0h22v1.15H0zm0 2.31h22v1.15H0zm0 2.31h22v1.15H0zm0 2.31h22v1.15H0zm0 2.31h22v1.15H0zm0 2.31h22v1.15H0zm0 2.3h22V15H0z",
+      })
+    );
+    svg.appendChild(svgEl("rect", { width: 9.5, height: 8.08, fill: "#3c3b6e" }));
+    const dots = [
+      [2, 1.8], [4.7, 1.8], [7.4, 1.8],
+      [3.35, 3.9], [6.05, 3.9],
+      [2, 6], [4.7, 6], [7.4, 6],
+    ];
+    for (const [cx, cy] of dots) {
+      svg.appendChild(svgEl("circle", { cx, cy, r: 0.6, fill: "#ffffff" }));
+    }
+    return svg;
+  }
+
+  if (code === "IN") {
+    svg.appendChild(svgEl("rect", { width: 22, height: 5, fill: "#ff9933" }));
+    svg.appendChild(svgEl("rect", { y: 5, width: 22, height: 5, fill: "#ffffff" }));
+    svg.appendChild(svgEl("rect", { y: 10, width: 22, height: 5, fill: "#138808" }));
+    svg.appendChild(
+      svgEl("circle", { cx: 11, cy: 7.5, r: 1.8, fill: "none", stroke: "#000080", "stroke-width": 0.65 })
+    );
+    svg.appendChild(svgEl("circle", { cx: 11, cy: 7.5, r: 0.45, fill: "#000080" }));
+    return svg;
+  }
+
+  if (code === "GB") {
+    svg.appendChild(svgEl("rect", { width: 22, height: 15, fill: "#012169" }));
+    svg.appendChild(svgEl("path", { d: "M0 0L22 15M22 0L0 15", stroke: "#ffffff", "stroke-width": 2.6 }));
+    svg.appendChild(svgEl("path", { d: "M0 0L22 15M22 0L0 15", stroke: "#c8102e", "stroke-width": 1.2 }));
+    svg.appendChild(svgEl("path", { d: "M11 0V15M0 7.5H22", stroke: "#ffffff", "stroke-width": 4 }));
+    svg.appendChild(svgEl("path", { d: "M11 0V15M0 7.5H22", stroke: "#c8102e", "stroke-width": 2.2 }));
+    return svg;
+  }
+
+  if (code === "MX") {
+    svg.appendChild(svgEl("rect", { width: 7.34, height: 15, fill: "#006847" }));
+    svg.appendChild(svgEl("rect", { x: 7.34, width: 7.32, height: 15, fill: "#ffffff" }));
+    svg.appendChild(svgEl("rect", { x: 14.66, width: 7.34, height: 15, fill: "#ce1126" }));
+    svg.appendChild(svgEl("circle", { cx: 11, cy: 7.5, r: 1.6, fill: "#8c6239" }));
+    return svg;
+  }
+
+  if (code === "EU") {
+    svg.appendChild(svgEl("rect", { width: 22, height: 15, fill: "#003399" }));
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      svg.appendChild(
+        svgEl("circle", {
+          cx: (11 + 4.3 * Math.cos(ang)).toFixed(2),
+          cy: (7.5 + 4.3 * Math.sin(ang)).toFixed(2),
+          r: 0.65,
+          fill: "#ffcc00",
+        })
+      );
+    }
+    return svg;
+  }
+
+  if (code === "AE") {
+    svg.appendChild(svgEl("rect", { width: 22, height: 5, fill: "#00732f" }));
+    svg.appendChild(svgEl("rect", { y: 5, width: 22, height: 5, fill: "#ffffff" }));
+    svg.appendChild(svgEl("rect", { y: 10, width: 22, height: 5, fill: "#000000" }));
+    svg.appendChild(svgEl("rect", { width: 6, height: 15, fill: "#ff0000" }));
+    return svg;
+  }
+
+  // Fallback globe badge
+  svg.appendChild(svgEl("rect", { width: 22, height: 15, fill: "#e6dfd4" }));
+  svg.appendChild(
+    svgEl("circle", { cx: 11, cy: 7.5, r: 4.5, fill: "none", stroke: "#57534e", "stroke-width": 1.1 })
+  );
+  svg.appendChild(svgEl("path", { d: "M6.5 7.5h9M11 3v9", stroke: "#57534e", "stroke-width": 0.9 }));
+  return svg;
+}
+
+function parseDestinationStops(dest) {
+  const raw = String(dest || "").trim();
+  if (!raw) {
+    return [{ code: "OTHER", label: "Trip outside Canada" }];
+  }
+  const parts = raw
+    .split(/\s*(?:&|\/|→|->|;|\band\b)\s*/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length === 0) {
+    return [{ code: detectCountryCode(raw), label: raw }];
+  }
+  return parts.map((part) => ({
+    code: detectCountryCode(part),
+    label: part,
+  }));
 }
 
 function formatTripRange(dep, ret) {
@@ -433,15 +552,18 @@ function buildTripCard(trip, warningsByTrip, pendingIds, { compact = false } = {
   const main = document.createElement("div");
   main.className = "trip-main";
 
-  const title = document.createElement("div");
-  title.className = "trip-title";
-  const flags = document.createElement("span");
-  flags.setAttribute("aria-hidden", "true");
-  flags.textContent = destinationFlags(trip.destination);
-  const destText = document.createElement("span");
-  destText.textContent = trip.destination || "Trip outside Canada";
-  title.append(flags, destText);
-  main.appendChild(title);
+  const chips = document.createElement("div");
+  chips.className = "dest-chips";
+  for (const stop of parseDestinationStops(trip.destination)) {
+    const chip = document.createElement("span");
+    chip.className = "dest-chip";
+    chip.appendChild(createFlagSvg(stop.code));
+    const lbl = document.createElement("span");
+    lbl.textContent = stop.label;
+    chip.appendChild(lbl);
+    chips.appendChild(chip);
+  }
+  main.appendChild(chips);
 
   const datesEl = document.createElement("div");
   datesEl.className = "trip-dates tabular";
@@ -449,18 +571,16 @@ function buildTripCard(trip, warningsByTrip, pendingIds, { compact = false } = {
   if (trip.status === "ongoing" && trip.expectedReturn) {
     dateLine += ` · Expected back ${formatDate(trip.expectedReturn)}`;
   }
-  datesEl.textContent = dateLine;
-  main.appendChild(datesEl);
-
-  if (
+  const cleanNote =
     trip.notes &&
     trip.notes.trim().toLowerCase() !== (trip.destination || "").trim().toLowerCase()
-  ) {
-    const noteEl = document.createElement("div");
-    noteEl.className = "trip-note";
-    noteEl.textContent = trip.notes;
-    main.appendChild(noteEl);
+      ? trip.notes.trim()
+      : "";
+  if (cleanNote) {
+    dateLine += ` · ${cleanNote}`;
   }
+  datesEl.textContent = dateLine;
+  main.appendChild(datesEl);
 
   const badges = document.createElement("div");
   badges.className = "trip-badges";
